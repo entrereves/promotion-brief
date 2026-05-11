@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ENTRE RÊVES — 프로모션 브리프 관리</title>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f6f4;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --ink-soft: #555;
+    --muted: #8b8b8b;
+    --line: #e6e6e3;
+    --md: #6b5cff;
+    --mk: #ff8a4c;
+    --shared: #2aa876;
+    --warn: #d94c4c;
+    --chip: #efeeea;
+    --shadow: 0 2px 6px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header.top {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  header.top h1 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: .02em;
+  }
+  header.top h1 .sub {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 13px;
+    margin-left: 12px;
+  }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  button:hover { border-color: #bcbcbc; }
+  button.primary {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  button.primary:hover { background: #000; }
+  button.danger { color: var(--warn); border-color: #f0c8c8; }
+  button.danger:hover { background: #fef3f3; }
+  button.ghost { background: transparent; }
+
+  .container { max-width: 1280px; margin: 0 auto; padding: 24px 28px 64px; }
+
+  /* ===== 세그먼트 타일(우상단 대시보드) ===== */
+  .segment-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .seg-tile {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all .15s;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .seg-tile:hover { border-color: #bcbcbc; transform: translateY(-1px); }
+  .seg-tile.active {
+    border-color: var(--ink);
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  }
+  .seg-tile .seg-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .seg-tile .seg-label {
+    font-size: 12px; font-weight: 600; letter-spacing: .02em;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .seg-tile .seg-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  }
+  .seg-active   .seg-dot { background: var(--shared); }
+  .seg-upcoming .seg-dot { background: var(--md); }
+  .seg-ended    .seg-dot { background: #b0b0b0; }
+  .seg-all      .seg-dot { background: var(--ink); }
+
+  .seg-tile .seg-count {
+    font-size: 24px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .seg-tile .seg-count .unit {
+    font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px;
+  }
+  .seg-tile .seg-meta {
+    font-size: 11px; color: var(--ink-soft);
+    margin-top: 8px; line-height: 1.55;
+    border-top: 1px dashed var(--line);
+    padding-top: 6px;
+  }
+  .seg-tile .seg-meta b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-tile .seg-meta .stub {
+    color: var(--muted); font-style: italic;
+  }
+  @media (max-width: 880px) {
+    .segment-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    padding: 6px 12px;
+    background: var(--chip);
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    color: var(--ink-soft);
+  }
+  .chip.active { background: var(--ink); color: #fff; }
+  .filter-bar input[type=search] {
+    margin-left: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 12px;
+    width: 240px;
+    font-family: inherit;
+    font-size: 13px;
+    background: #fff;
+  }
+
+  /* List */
+  .list { display: grid; gap: 10px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+  .card .title { font-weight: 600; font-size: 15px; }
+  .card .meta {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .card .meta .dot { color: #ccc; }
+  .card-actions { display: flex; gap: 6px; }
+  .card-actions button { padding: 6px 10px; font-size: 12px; }
+
+  .status-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-right: 8px;
+  }
+  .status-대기   { background: #f0f0ee; color: #555; }
+  .status-MD확정 { background: #ece9ff; color: #6b5cff; }
+  .status-마케팅검토 { background: #fff3e9; color: #ff8a4c; }
+  .status-집행중 { background: #e7f6ee; color: #2aa876; }
+  .status-완료   { background: #e8e8e8; color: #444; }
+  .status-취소   { background: #fbe4e4; color: #d94c4c; }
+
+  .empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--muted);
+  }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(20,20,20,.45);
+    z-index: 100;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 40px 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 1024px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.2);
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky; top: 0; background: #fff; z-index: 1;
+  }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+  .modal-body { padding: 8px 24px 24px; }
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    background: #fbfbf9;
+  }
+  .modal-footer .left, .modal-footer .right { display: flex; gap: 8px; }
+
+  /* Form sections */
+  fieldset.section {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px 18px;
+    margin: 14px 0 0;
+  }
+  fieldset.section > legend {
+    padding: 0 8px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  fieldset.section > legend .owner {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  .owner.md     { background: #ece9ff; color: var(--md); }
+  .owner.mk     { background: #fff3e9; color: var(--mk); }
+  .owner.shared { background: #e7f6ee; color: var(--shared); }
+
+  .grid { display: grid; gap: 10px 14px; grid-template-columns: repeat(2, 1fr); }
+  .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  .field input, .field select, .field textarea {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    background: #fff;
+    color: var(--ink);
+    width: 100%;
+  }
+  .field textarea { min-height: 60px; resize: vertical; }
+  .field input[type=number] { font-variant-numeric: tabular-nums; }
+  .checkrow { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 4px; }
+  .checkrow label {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--ink); font-weight: 400;
+    cursor: pointer;
+  }
+
+  /* Product rows */
+  .product-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1.2fr 1fr 1fr 0.7fr 1fr 32px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .product-row input { padding: 7px 9px; font-size: 12px; }
+  .product-row .head { font-size: 11px; color: var(--muted); }
+  .product-row button.del {
+    width: 32px; height: 32px; padding: 0;
+    color: var(--warn); border-color: #f0c8c8;
+  }
+
+  details.help {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #fbfbf9;
+    border-radius: 6px;
+    border: 1px dashed var(--line);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  details.help summary { cursor: pointer; font-weight: 500; }
+
+  .legend-row {
+    display: flex; gap: 14px; align-items: center;
+    color: var(--muted); font-size: 12px; margin-top: 6px;
+  }
+  .legend-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 4px; vertical-align: middle;
+  }
+  .dot-md { background: var(--md); }
+  .dot-mk { background: var(--mk); }
+  .dot-shared { background: var(--shared); }
+
+  /* Detail print/copy view */
+  .copy-text {
+    width: 100%;
+    min-height: 320px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 14px 16px;
+    background: #fbfbf9;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 720px) {
+    .grid, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }
+    .product-row { grid-template-columns: 1fr 1fr; }
+    .product-row .head { display: none; }
+  }
+
+  /* ===== 체크리스트 대시보드 ===== */
+  .section-checklist { background: #fbfbf9; }
+  .checklist-summary {
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .progress-bar {
+    flex: 1; min-width: 200px; max-width: 360px;
+    height: 10px; background: #ececea;
+    border-radius: 999px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--md), var(--shared));
+    transition: width .25s ease;
+    border-radius: 999px;
+  }
+  .progress-text {
+    font-size: 12px; color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    min-width: 130px;
+  }
+  .checklist-actions { margin-left: auto; display: flex; gap: 6px; }
+
+  /* 팀별 진행 카드 그리드 (접힘 기본) */
+  .team-summary-grid {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .team-summary-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all .15s;
+  }
+  .team-summary-card:hover { border-color: #c8c8c4; }
+  .team-summary-card.expanded { grid-column: 1 / -1; border-color: var(--ink); }
+  .ts-head { padding: 12px 14px; cursor: pointer; }
+  .ts-head:hover { background: #fafaf8; }
+  .ts-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .ts-count {
+    font-size: 13px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
+  }
+  .ts-count.done { color: var(--shared); }
+  .ts-bar {
+    height: 6px; background: #ececea;
+    border-radius: 999px; overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .ts-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--md), var(--shared));
+    border-radius: 999px;
+    transition: width .25s ease;
+  }
+  .ts-meta {
+    font-size: 11px; color: var(--ink-soft);
+    line-height: 1.5;
+  }
+  .ts-meta .label { color: var(--muted); }
+  .ts-toggle {
+    font-size: 10px; color: var(--muted);
+    margin-top: 8px;
+    text-align: right;
+  }
+  .team-summary-card.expanded .ts-toggle::before { content: '▲ 접기'; }
+  .team-summary-card:not(.expanded) .ts-toggle::before { content: '▼ 펼쳐서 체크'; }
+  .ts-tasks {
+    border-top: 1px solid var(--line);
+    background: #fbfbf9;
+    display: none;
+  }
+  .team-summary-card.expanded .ts-tasks { display: block; }
+
+  /* 팀 색상 뱃지 (전역) */
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .badge.team-검색광고  { background: #e7f1ff; color: #2563eb; }
+  .badge.team-메타      { background: #fde7f3; color: #c026d3; }
+  .badge.team-브랜드광고 { background: #fff3e0; color: #ea7d00; }
+  .badge.team-카카오푸시 { background: #fff8d6; color: #b88600; }
+  .badge.team-GFA       { background: #e7f6ee; color: var(--shared); }
+  .badge.team-콘텐츠    { background: #f3e8ff; color: #7c3aed; }
+  .badge.team-퍼포먼스  { background: #ffe4e1; color: #d94c4c; }
+  .badge.team-랜딩      { background: #e0f2fe; color: #0284c7; }
+  .badge.team-MD        { background: #ece9ff; color: var(--md); }
+  .badge.team-기타      { background: #efeeea; color: var(--ink-soft); }
+  .task-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 160px 140px 32px;
+    gap: 8px; align-items: center;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .task-row:last-child { border-bottom: none; }
+  .task-row input[type="checkbox"] {
+    width: 18px; height: 18px; cursor: pointer;
+    accent-color: var(--shared);
+  }
+  .task-row input[type="text"], .task-row input[type="date"] {
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: inherit; font-size: 13px;
+    background: transparent;
+    color: var(--ink);
+  }
+  .task-row input[type="text"]:hover, .task-row input[type="date"]:hover,
+  .task-row input[type="text"]:focus, .task-row input[type="date"]:focus {
+    border-color: var(--line);
+    background: #fff;
+    outline: none;
+  }
+  .task-row.done input.task-title {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .task-row .task-doneAt {
+    grid-column: 2 / -1;
+    font-size: 11px; color: var(--shared);
+    margin-top: -4px;
+  }
+  .task-row button.del {
+    width: 28px; height: 28px; padding: 0;
+    color: var(--warn); border: 1px solid transparent;
+    background: transparent;
+  }
+  .task-row button.del:hover { border-color: #f0c8c8; background: #fef3f3; }
+
+  .task-empty {
+    text-align: center; padding: 30px 16px;
+    color: var(--muted); font-size: 13px;
+    background: #fff; border: 1px dashed var(--line);
+    border-radius: 6px; margin-top: 8px;
+  }
+
+  .card .task-progress {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card .mini-bar {
+    display: inline-block;
+    width: 80px; height: 6px;
+    background: #ececea; border-radius: 999px; overflow: hidden;
+    vertical-align: middle;
+  }
+  .card .mini-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--md), var(--shared));
+    border-radius: 999px;
+  }
+
+  @media (max-width: 720px) {
+    .task-row { grid-template-columns: 28px 1fr 32px; }
+    .task-row .task-assignee, .task-row .task-due { grid-column: 2 / 3; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>
+    프로모션 브리프 관리
+    <span class="sub">MD ↔ 마케팅 인계 시트 · ENTRE RÊVES</span>
+  </h1>
+  <div class="actions">
+    <button id="btn-import" class="ghost" title="JSON 파일 가져오기">⤓ 가져오기</button>
+    <button id="btn-export" class="ghost" title="전체 JSON 내보내기">⤒ 내보내기</button>
+    <button id="btn-new" class="primary">＋ 새 브리프</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <div class="segment-row" id="segment-row">
+    <div class="seg-tile seg-active" data-seg="진행중">
+      <div class="seg-head">
+        <span class="seg-label"><span class="seg-dot"></span>진행중</span>
+      </div>
+      <div class="seg-count" id="seg-active-count">0<span class="unit">건</span></div>
+      <div class="seg-meta" id="seg-active-meta">—</div>
+    </div>
+    <div class="seg-tile seg-upcoming" data-seg="예정">
+      <div class="seg-head">
+        <span class="seg-label"><span class="seg-dot"></span>예정</span>
+      </div>
+      <div class="seg-count" id="seg-upcoming-count">0<span class="unit">건</span></div>
+      <div class="seg-meta" id="seg-upcoming-meta">—</div>
+    </div>
+    <div class="seg-tile seg-ended" data-seg="종료">
+      <div class="seg-head">
+        <span class="seg-label"><span class="seg-dot"></span>종료 (최근 30일)</span>
+      </div>
+      <div class="seg-count" id="seg-ended-count">0<span class="unit">건</span></div>
+      <div class="seg-meta" id="seg-ended-meta">—</div>
+    </div>
+    <div class="seg-tile seg-all active" data-seg="전체">
+      <div class="seg-head">
+        <span class="seg-label"><span class="seg-dot"></span>전체</span>
+      </div>
+      <div class="seg-count" id="seg-all-count">0<span class="unit">건</span></div>
+      <div class="seg-meta" id="seg-all-meta">—</div>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <span class="chip active" data-filter="전체">전체</span>
+    <span class="chip" data-filter="대기">대기</span>
+    <span class="chip" data-filter="MD확정">MD확정</span>
+    <span class="chip" data-filter="마케팅검토">마케팅검토</span>
+    <span class="chip" data-filter="집행중">집행중</span>
+    <span class="chip" data-filter="완료">완료</span>
+    <span class="chip" data-filter="취소">취소</span>
+    <input type="search" id="q" placeholder="프로모션명 / 상품명 / 담당자 검색…" />
+  </div>
+
+  <div class="legend-row">
+    <span><span class="legend-dot dot-md"></span>MD 입력 영역</span>
+    <span><span class="legend-dot dot-mk"></span>마케팅 입력 영역</span>
+    <span><span class="legend-dot dot-shared"></span>공통 / 협업</span>
+    <span style="margin-left:auto;">데이터는 이 브라우저(localStorage)에 저장됩니다 · 협업은 [내보내기/가져오기]로 JSON 파일 교환</span>
+  </div>
+
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty" style="display:none;">
+    아직 등록된 브리프가 없습니다. 상단의 <strong>＋ 새 브리프</strong>를 눌러 시작하세요.
+  </div>
+
+</main>
+
+<!-- ============== EDIT MODAL ============== -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">새 프로모션 브리프</h2>
+      <button id="btn-close" class="ghost">✕ 닫기</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="grid cols-3">
+        <div class="field">
+          <label>상태</label>
+          <select id="f-status">
+            <option>대기</option>
+            <option>MD확정</option>
+            <option>마케팅검토</option>
+            <option>집행중</option>
+            <option>완료</option>
+            <option>취소</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>최초 등록</label>
+          <input id="f-createdAt" type="text" disabled />
+        </div>
+        <div class="field">
+          <label>최종 수정</label>
+          <input id="f-updatedAt" type="text" disabled />
+        </div>
+      </div>
+
+      <!-- 진행 체크리스트 (대시보드) -->
+      <fieldset class="section section-checklist">
+        <legend>🗂 진행 체크리스트 <span class="owner shared">담당자가 완료 시 체크</span></legend>
+        <div class="checklist-summary">
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width: 0%"></div></div>
+          <span class="progress-text" id="progress-text">0 / 0 완료 (0%)</span>
+          <div class="checklist-actions">
+            <button id="btn-gen-tasks" class="ghost" title="현재 선택된 채널 기준으로 기본 작업을 만듭니다">📋 기본 작업 자동 생성</button>
+            <button id="btn-add-task" class="ghost">＋ 작업 추가</button>
+          </div>
+        </div>
+        <div id="task-groups"></div>
+      </fieldset>
+
+      <!-- 1. 행사 기본 정보 -->
+      <fieldset class="section">
+        <legend>1. 행사 기본 정보 <span class="owner md">MD</span></legend>
+        <div class="grid">
+          <div class="field full">
+            <label>프로모션명</label>
+            <input id="f-promoName" type="text" placeholder="예: 5월 신상 백팩 프리오더" />
+          </div>
+          <div class="field"><label>행사 시작일</label><input id="f-promoStart" type="date" /></div>
+          <div class="field"><label>행사 종료일</label><input id="f-promoEnd" type="date" /></div>
+          <div class="field">
+            <label>행사 목적</label>
+            <select id="f-promoGoal">
+              <option value="">선택</option>
+              <option>매출</option>
+              <option>재고 소진</option>
+              <option>신상품 런칭</option>
+              <option>회원 확보</option>
+              <option>기타</option>
+            </select>
+          </div>
+          <div class="field"><label>핵심 메시지 (한 줄)</label><input id="f-keyMessage" type="text" placeholder="예: 5월 한정 프리오더 20% 할인" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 2. 상품 정보 -->
+      <fieldset class="section">
+        <legend>2. 상품 정보 <span class="owner md">MD</span></legend>
+        <div id="product-rows"></div>
+        <div class="product-row head">
+          <span>상품명</span><span>상품코드(88)</span><span>컬러/옵션</span><span>정가</span><span>할인율 %</span><span>판매가 (자동)</span><span></span>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+          <button id="btn-add-product" class="ghost">＋ 상품 추가</button>
+          <button id="btn-import-products" class="ghost" title="MD 시트(.xlsx/.xls/.csv)에서 상품 행을 자동으로 채웁니다">📂 엑셀/CSV에서 가져오기</button>
+          <span style="font-size:11px; color:var(--muted);">지원: .xlsx · .xls · .csv  /  헤더에 「상품명」 「88코드」 등이 있어야 인식</span>
+        </div>
+        <input type="file" id="file-import-products" accept=".xlsx,.xls,.csv" style="display:none;" />
+        <div class="grid" style="margin-top:14px;">
+          <div class="field full">
+            <label>혜택 내용 (쿠폰 / 무료배송 / 사은품 / 중복할인)</label>
+            <textarea id="f-benefits" placeholder="예: 회원 5% 쿠폰 중복 가능, 5만원 이상 무료배송, 가방 키링 사은품"></textarea>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 3. 재고 정보 -->
+      <fieldset class="section">
+        <legend>3. 재고 정보 <span class="owner md">MD</span></legend>
+        <div class="grid cols-4">
+          <div class="field"><label>현재 재고 수량</label><input id="f-currentStock" type="number" min="0" /></div>
+          <div class="field"><label>행사 배정 가능 수량</label><input id="f-allocatedStock" type="number" min="0" /></div>
+          <div class="field"><label>품절 예상 기준 (개)</label><input id="f-soldOutThreshold" type="number" min="0" /></div>
+          <div class="field"><label>광고 중단 기준 (개 이하)</label><input id="f-adStopThreshold" type="number" min="0" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 4. 광고 운영 정보 -->
+      <fieldset class="section">
+        <legend>4. 광고 운영 정보 <span class="owner mk">마케팅</span></legend>
+        <div class="grid cols-3">
+          <div class="field"><label>목표 매출 (원)</label><input id="f-targetRevenue" type="number" min="0" /></div>
+          <div class="field"><label>일 목표 매출 (원)</label><input id="f-dailyTargetRevenue" type="number" min="0" /></div>
+          <div class="field"><label>총 광고 예산 (원)</label><input id="f-totalAdBudget" type="number" min="0" /></div>
+          <div class="field"><label>일 광고 예산 (원)</label><input id="f-dailyAdBudget" type="number" min="0" /></div>
+          <div class="field"><label>목표 ROAS (%)</label><input id="f-targetROAS" type="number" min="0" placeholder="예: 400" /></div>
+          <div class="field"><label>목표 CPA (원)</label><input id="f-targetCPA" type="number" min="0" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 5. 랜딩 정보 -->
+      <fieldset class="section">
+        <legend>5. 랜딩 정보 <span class="owner shared">공통</span></legend>
+        <div class="grid">
+          <div class="field full"><label>랜딩 URL</label><input id="f-landingUrl" type="url" placeholder="https://entrereves.com/promotion/..." /></div>
+          <div class="field full">
+            <div class="checkrow">
+              <label><input id="f-utmRequired" type="checkbox" /> UTM 필요</label>
+              <label><input id="f-couponConfirmed" type="checkbox" /> 쿠폰 적용 확인 완료</label>
+              <label><input id="f-testPurchaseDone" type="checkbox" /> 테스트 구매 완료</label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 6. 채널별 집행 여부 -->
+      <fieldset class="section">
+        <legend>6. 채널별 집행 여부 <span class="owner mk">마케팅</span></legend>
+        <div class="checkrow">
+          <label><input id="f-ch-naverSA" type="checkbox" /> 네이버 검색광고</label>
+          <label><input id="f-ch-meta" type="checkbox" /> 메타 광고 (FB/IG)</label>
+          <label><input id="f-ch-naverBrand" type="checkbox" /> 네이버 브랜드광고</label>
+          <label><input id="f-ch-kakaoPush" type="checkbox" /> 카카오 푸시</label>
+          <label><input id="f-ch-naverGFA" type="checkbox" /> 네이버 GFA</label>
+        </div>
+      </fieldset>
+
+      <!-- 7. 채널별 추가 전달사항 -->
+      <fieldset class="section">
+        <legend>7. 채널별 추가 전달사항 <span class="owner shared">공통</span></legend>
+        <div class="grid">
+          <div class="field full"><label>네이버 검색광고용 대표 키워드 (콤마 구분)</label><input id="f-naverSAKeywords" type="text" placeholder="예: 프리오더 백팩, 신상 백팩, 앙트레브 가방" /></div>
+          <div class="field"><label>메타 광고용 메인 상품</label><input id="f-metaMainProduct" type="text" /></div>
+          <div class="field"><label>메타 광고용 타겟</label><input id="f-metaTarget" type="text" placeholder="예: 20-29 여성 / 패션·아이돌 관심사" /></div>
+          <div class="field full"><label>브랜드 광고용 메인 카피</label><input id="f-naverBrandCopy" type="text" /></div>
+          <div class="field"><label>카카오 푸시 발송 대상</label><input id="f-kakaoPushAudience" type="text" placeholder="예: 최근 30일 비구매 회원" /></div>
+          <div class="field"><label>카카오 푸시 발송일</label><input id="f-kakaoPushDate" type="date" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 8. 소재 정보 -->
+      <fieldset class="section">
+        <legend>8. 소재 정보 <span class="owner md">MD / 콘텐츠</span></legend>
+        <div class="checkrow">
+          <label><input id="f-hasProductShot" type="checkbox" /> 상품컷 보유</label>
+          <label><input id="f-hasModelShot" type="checkbox" /> 착용컷 보유</label>
+          <label><input id="f-hasVideo" type="checkbox" /> 영상 보유</label>
+          <label><input id="f-hasReview" type="checkbox" /> 리뷰 콘텐츠 보유</label>
+        </div>
+        <div class="grid" style="margin-top:10px;">
+          <div class="field full"><label>사용 금지 문구 / 이미지</label><textarea id="f-forbiddenContent" placeholder="예: '최저가' 표현 금지, 타사 모델 이미지 사용 금지"></textarea></div>
+          <div class="field full"><label>소재 자료 링크 (드라이브/노션 URL)</label><input id="f-assetUrl" type="url" placeholder="https://..." /></div>
+        </div>
+      </fieldset>
+
+      <!-- 9. 담당자 -->
+      <fieldset class="section">
+        <legend>9. 담당자 <span class="owner shared">공통</span></legend>
+        <div class="grid cols-4">
+          <div class="field"><label>MD 담당자</label><input id="f-mdManager" type="text" /></div>
+          <div class="field"><label>마케팅 담당자</label><input id="f-marketingManager" type="text" /></div>
+          <div class="field"><label>대행사 담당자</label><input id="f-agencyManager" type="text" /></div>
+          <div class="field"><label>최종 승인자</label><input id="f-finalApprover" type="text" /></div>
+        </div>
+      </fieldset>
+
+      <!-- 메모 -->
+      <fieldset class="section">
+        <legend>메모 / 협업 코멘트 <span class="owner shared">공통</span></legend>
+        <div class="field full">
+          <textarea id="f-notes" placeholder="MD↔마케팅 간 추가 코멘트, 변경 이력, 이슈 등"></textarea>
+        </div>
+      </fieldset>
+
+      <details class="help">
+        <summary>인계 텍스트로 복사 (슬랙/메일 붙여넣기용)</summary>
+        <div style="margin-top:8px;">
+          <button id="btn-build-text" class="ghost">텍스트 생성</button>
+          <button id="btn-copy-text" class="ghost">📋 복사</button>
+          <textarea id="copy-text" class="copy-text" readonly placeholder="텍스트 생성을 누르면 인계용 포맷으로 정리됩니다."></textarea>
+        </div>
+      </details>
+
+    </div>
+    <div class="modal-footer">
+      <div class="left">
+        <button id="btn-delete" class="danger">삭제</button>
+        <button id="btn-duplicate" class="ghost">복제</button>
+      </div>
+      <div class="right">
+        <button id="btn-cancel" class="ghost">취소</button>
+        <button id="btn-save" class="primary">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file-import" accept="application/json" style="display:none;" />
+
+<datalist id="discount-presets">
+  <option value="5">5%</option>
+  <option value="10">10%</option>
+  <option value="15">15%</option>
+  <option value="20">20%</option>
+  <option value="30">30%</option>
+  <option value="35">35%</option>
+  <option value="40">40%</option>
+  <option value="45">45%</option>
+  <option value="50">50%</option>
+</datalist>
+
+<script>
+'use strict';
+
+const STORE_KEY = 'entrereves.promotion-briefs.v1';
+const $ = (id) => document.getElementById(id);
+
+// ---------- Data layer ----------
+function loadAll() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+function saveAll(list) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(list));
+}
+function uid() {
+  return 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function nowStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate())
+       + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+// 채널/공통별 기본 작업 템플릿
+const TASK_TEMPLATES = {
+  baseline: [
+    { team: 'MD',       title: '상품 등록 및 노출 확인' },
+    { team: 'MD',       title: '재고 배정 및 행사 등록' },
+    { team: 'MD',       title: '랜딩 페이지 콘텐츠 초안 작성' },
+    { team: '랜딩',     title: 'UTM 파라미터 세팅' },
+    { team: '랜딩',     title: '쿠폰/장바구니 적용 동작 확인' },
+    { team: '랜딩',     title: '테스트 구매 1건 완료' },
+    { team: '콘텐츠',   title: '상품컷 촬영/편집' },
+    { team: '콘텐츠',   title: '착용컷 촬영/편집' },
+    { team: '퍼포먼스', title: '광고 예산 채널별 배분 확정' },
+    { team: '퍼포먼스', title: '일일 ROAS/CPA 모니터링 셋업' },
+    { team: '퍼포먼스', title: '광고 중단 기준(재고 임계치) 알림 셋업' },
+  ],
+  naverSA: [
+    { team: '검색광고', title: '대표 키워드 발굴 및 입찰가 세팅' },
+    { team: '검색광고', title: '캠페인/광고그룹 등록' },
+    { team: '검색광고', title: '광고 소재(설명문) 작성' },
+    { team: '검색광고', title: '집행 시작' },
+  ],
+  meta: [
+    { team: '메타', title: '광고 소재(이미지/카피) 제작' },
+    { team: '메타', title: '인스타그램 영상 제작' },
+    { team: '메타', title: 'Meta 픽셀·카탈로그 연결 확인' },
+    { team: '메타', title: '캠페인/광고세트/광고 등록' },
+    { team: '메타', title: '집행 시작' },
+  ],
+  naverBrand: [
+    { team: '브랜드광고', title: '메인 카피 확정' },
+    { team: '브랜드광고', title: '소재 제작 및 검수 통과' },
+    { team: '브랜드광고', title: '캠페인 등록' },
+    { team: '브랜드광고', title: '집행 시작' },
+  ],
+  kakaoPush: [
+    { team: '카카오푸시', title: '발송 대상 세그먼트 확정' },
+    { team: '카카오푸시', title: '메시지/이미지 작성' },
+    { team: '카카오푸시', title: '발송 (예약 또는 즉시)' },
+    { team: '카카오푸시', title: '발송 결과 리포트' },
+  ],
+  naverGFA: [
+    { team: 'GFA', title: '광고 소재 제작' },
+    { team: 'GFA', title: '캠페인/광고세트 등록' },
+    { team: 'GFA', title: '집행 시작' },
+  ],
+};
+const TEAM_ORDER = ['MD', '콘텐츠', '랜딩', '퍼포먼스', '검색광고', '메타', '브랜드광고', '카카오푸시', 'GFA', '기타'];
+
+function uidTask() {
+  return 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function defaultAssignee(team, brief) {
+  if (team === 'MD' || team === '콘텐츠') return brief.mdManager || '';
+  return brief.marketingManager || '';
+}
+function generateDefaultTasks(brief) {
+  const items = [...TASK_TEMPLATES.baseline];
+  if (brief.channels?.naverSA)    items.push(...TASK_TEMPLATES.naverSA);
+  if (brief.channels?.meta)       items.push(...TASK_TEMPLATES.meta);
+  if (brief.channels?.naverBrand) items.push(...TASK_TEMPLATES.naverBrand);
+  if (brief.channels?.kakaoPush)  items.push(...TASK_TEMPLATES.kakaoPush);
+  if (brief.channels?.naverGFA)   items.push(...TASK_TEMPLATES.naverGFA);
+  return items.map(t => ({
+    id: uidTask(),
+    team: t.team,
+    title: t.title,
+    assignee: defaultAssignee(t.team, brief),
+    dueDate: '',
+    note: '',
+    done: false,
+    doneAt: ''
+  }));
+}
+
+function emptyBrief() {
+  return {
+    id: uid(),
+    createdAt: nowStamp(),
+    updatedAt: nowStamp(),
+    status: '대기',
+    tasks: [],
+    promoName: '',
+    promoStart: '',
+    promoEnd: '',
+    promoGoal: '',
+    keyMessage: '',
+    products: [{ name:'', code:'', color:'', listPrice:'', salePrice:'', discountRate:'' }],
+    benefits: '',
+    currentStock: '',
+    allocatedStock: '',
+    soldOutThreshold: '',
+    adStopThreshold: '',
+    targetRevenue: '',
+    dailyTargetRevenue: '',
+    totalAdBudget: '',
+    dailyAdBudget: '',
+    targetROAS: '',
+    targetCPA: '',
+    landingUrl: '',
+    utmRequired: false,
+    couponConfirmed: false,
+    testPurchaseDone: false,
+    channels: { naverSA:false, meta:false, naverBrand:false, kakaoPush:false, naverGFA:false },
+    naverSAKeywords: '',
+    metaMainProduct: '',
+    metaTarget: '',
+    naverBrandCopy: '',
+    kakaoPushAudience: '',
+    kakaoPushDate: '',
+    hasProductShot: false,
+    hasModelShot: false,
+    hasVideo: false,
+    hasReview: false,
+    forbiddenContent: '',
+    assetUrl: '',
+    mdManager: '',
+    marketingManager: '',
+    agencyManager: '',
+    finalApprover: '',
+    notes: ''
+  };
+}
+
+// ---------- State ----------
+let state = {
+  list: loadAll(),
+  filter: '전체',
+  timeSegment: '전체',
+  query: '',
+  editing: null,
+  expandedTeams: new Set()
+};
+
+// ---------- 시간 세그먼트 ----------
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth()+1).padStart(2,'0') + '-' +
+    String(d.getDate()).padStart(2,'0');
+}
+function dayDiff(a, b) {
+  if (!a || !b) return null;
+  const da = new Date(a + 'T00:00:00');
+  const db = new Date(b + 'T00:00:00');
+  return Math.round((da - db) / 86400000);
+}
+function timeSegmentOf(b) {
+  const today = todayStr();
+  if (!b.promoStart && !b.promoEnd) return '미정';
+  if (b.promoEnd && b.promoEnd < today) return '종료';
+  if (b.promoStart && b.promoStart > today) return '예정';
+  return '진행중';
+}
+function sumNum(list, key) {
+  return list.reduce((s, x) => s + (Number(x[key]) || 0), 0);
+}
+function avgNum(list, key) {
+  const filtered = list.map(x => Number(x[key]) || 0).filter(n => n > 0);
+  if (!filtered.length) return 0;
+  return Math.round(filtered.reduce((s, n) => s + n, 0) / filtered.length);
+}
+function fmtWon(n) {
+  if (!n) return '—';
+  if (n >= 100000000) return '₩' + (n / 100000000).toFixed(1) + '억';
+  if (n >= 10000)     return '₩' + (n / 10000).toFixed(0) + '만';
+  return '₩' + n.toLocaleString('ko-KR');
+}
+function renderSegments() {
+  const today = todayStr();
+  const all = state.list;
+  const active = all.filter(b => timeSegmentOf(b) === '진행중');
+  const upcoming = all.filter(b => timeSegmentOf(b) === '예정');
+  const ended = all.filter(b => {
+    if (timeSegmentOf(b) !== '종료') return false;
+    const d = dayDiff(today, b.promoEnd);
+    return d != null && d <= 30;
+  });
+
+  // 진행중
+  $('seg-active-count').innerHTML = active.length + '<span class="unit">건</span>';
+  if (active.length) {
+    const nextEnd = active.map(b => b.promoEnd).filter(Boolean).sort()[0];
+    const dD = nextEnd ? dayDiff(nextEnd, today) : null;
+    const targetSum = sumNum(active, 'targetRevenue');
+    const budgetSum = sumNum(active, 'totalAdBudget');
+    const roasAvg = avgNum(active, 'targetROAS');
+    $('seg-active-meta').innerHTML =
+      (nextEnd ? `다음 종료 <b>${nextEnd}</b> (D${dD>=0?'-'+dD:'+'+(-dD)})<br/>` : '') +
+      `목표 매출 합 <b>${fmtWon(targetSum)}</b><br/>` +
+      `광고 예산 합 <b>${fmtWon(budgetSum)}</b> · 평균 목표 ROAS <b>${roasAvg ? roasAvg+'%' : '—'}</b><br/>` +
+      `<span class="stub">실제 매출/광고비 — 데이터 미연동</span>`;
+  } else {
+    $('seg-active-meta').innerHTML = '<span class="stub">진행 중인 프로모션 없음</span>';
+  }
+
+  // 예정
+  $('seg-upcoming-count').innerHTML = upcoming.length + '<span class="unit">건</span>';
+  if (upcoming.length) {
+    const nextStart = upcoming.map(b => b.promoStart).filter(Boolean).sort()[0];
+    const dD = nextStart ? dayDiff(nextStart, today) : null;
+    const targetSum = sumNum(upcoming, 'targetRevenue');
+    const budgetSum = sumNum(upcoming, 'totalAdBudget');
+    $('seg-upcoming-meta').innerHTML =
+      (nextStart ? `가장 빠른 시작 <b>${nextStart}</b> (D-${dD})<br/>` : '') +
+      `목표 매출 합 <b>${fmtWon(targetSum)}</b><br/>` +
+      `광고 예산 합 <b>${fmtWon(budgetSum)}</b>`;
+  } else {
+    $('seg-upcoming-meta').innerHTML = '<span class="stub">예정된 프로모션 없음</span>';
+  }
+
+  // 종료(30일)
+  $('seg-ended-count').innerHTML = ended.length + '<span class="unit">건</span>';
+  if (ended.length) {
+    const targetSum = sumNum(ended, 'targetRevenue');
+    const budgetSum = sumNum(ended, 'totalAdBudget');
+    $('seg-ended-meta').innerHTML =
+      `누적 목표 매출 <b>${fmtWon(targetSum)}</b><br/>` +
+      `누적 광고 예산 <b>${fmtWon(budgetSum)}</b><br/>` +
+      `<span class="stub">실제 매출/ROAS — 데이터 미연동</span>`;
+  } else {
+    $('seg-ended-meta').innerHTML = '<span class="stub">최근 30일 내 종료 없음</span>';
+  }
+
+  // 전체
+  $('seg-all-count').innerHTML = all.length + '<span class="unit">건</span>';
+  const tasks = all.flatMap(b => b.tasks || []);
+  const done = tasks.filter(t => t.done).length;
+  const pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  $('seg-all-meta').innerHTML =
+    `미정 일정 <b>${all.filter(b => timeSegmentOf(b)==='미정').length}건</b><br/>` +
+    `전체 작업 진행 <b>${done}/${tasks.length} (${pct}%)</b>`;
+}
+
+// ---------- Render list ----------
+function fmtNum(n) {
+  if (n === '' || n == null || isNaN(Number(n))) return '';
+  return Number(n).toLocaleString('ko-KR');
+}
+function statusPill(s) {
+  return '<span class="status-pill status-' + s + '">' + s + '</span>';
+}
+function brandList(b) {
+  if (!b.products || !b.products.length) return '';
+  return b.products.map(p => p.name || p.code).filter(Boolean).slice(0, 3).join(', ');
+}
+function renderList() {
+  renderSegments();
+  const list = $('list');
+  const empty = $('empty');
+  const q = state.query.trim().toLowerCase();
+  const today = todayStr();
+  const items = state.list.filter(b => {
+    if (state.filter !== '전체' && b.status !== state.filter) return false;
+    if (state.timeSegment !== '전체') {
+      const seg = timeSegmentOf(b);
+      if (state.timeSegment === '종료') {
+        if (seg !== '종료') return false;
+        const d = dayDiff(today, b.promoEnd);
+        if (d == null || d > 30) return false;
+      } else if (seg !== state.timeSegment) return false;
+    }
+    if (!q) return true;
+    const blob = [
+      b.promoName, b.keyMessage, b.mdManager, b.marketingManager,
+      ...(b.products || []).flatMap(p => [p.name, p.code, p.color])
+    ].filter(Boolean).join(' ').toLowerCase();
+    return blob.includes(q);
+  });
+
+  if (!items.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  list.innerHTML = items
+    .sort((a,b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+    .map(b => {
+      const period = (b.promoStart || '?') + ' ~ ' + (b.promoEnd || '?');
+      const channels = [];
+      if (b.channels?.naverSA) channels.push('네이버 SA');
+      if (b.channels?.meta) channels.push('메타');
+      if (b.channels?.naverBrand) channels.push('네이버 브랜드');
+      if (b.channels?.kakaoPush) channels.push('카카오 푸시');
+      if (b.channels?.naverGFA) channels.push('네이버 GFA');
+      const tasks = b.tasks || [];
+      const total = tasks.length;
+      const done = tasks.filter(t => t.done).length;
+      const pct = total ? Math.round(done / total * 100) : 0;
+      const progressHtml = total
+        ? `<span class="task-progress" title="진행 작업 ${done}/${total}">📋 <span class="mini-bar"><span class="mini-fill" style="width:${pct}%"></span></span> ${done}/${total} (${pct}%)</span>`
+        : `<span class="task-progress" title="아직 체크리스트 미생성">📋 미생성</span>`;
+      return `
+        <div class="card" data-id="${b.id}">
+          <div>
+            <div class="title">${statusPill(b.status)}${escapeHtml(b.promoName || '(이름 없음)')}</div>
+            <div class="meta">
+              <span>${escapeHtml(period)}</span>
+              <span class="dot">·</span>
+              <span>상품: ${escapeHtml(brandList(b) || '—')}</span>
+              <span class="dot">·</span>
+              <span>예산: ${fmtNum(b.totalAdBudget) || '—'}원 / 목표 ROAS: ${b.targetROAS || '—'}%</span>
+              <span class="dot">·</span>
+              <span>채널: ${channels.length ? channels.join(', ') : '—'}</span>
+              <span class="dot">·</span>
+              ${progressHtml}
+              <span class="dot">·</span>
+              <span>MD: ${escapeHtml(b.mdManager || '—')} / MK: ${escapeHtml(b.marketingManager || '—')}</span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button data-act="edit" data-id="${b.id}">편집</button>
+            <button data-act="copy" data-id="${b.id}" title="인계 텍스트 복사">📋</button>
+          </div>
+        </div>`;
+    }).join('');
+}
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[m]));
+}
+
+// ---------- Modal ----------
+function openModal(brief) {
+  state.editing = JSON.parse(JSON.stringify(brief));
+  state.expandedTeams = new Set();
+  $('modal-title').textContent = brief.promoName ? '브리프 편집 — ' + brief.promoName : '새 프로모션 브리프';
+  fillForm(state.editing);
+  $('overlay').classList.add('open');
+}
+function closeModal() {
+  $('overlay').classList.remove('open');
+  state.editing = null;
+  $('copy-text').value = '';
+}
+function fillForm(b) {
+  $('f-status').value = b.status;
+  $('f-createdAt').value = b.createdAt;
+  $('f-updatedAt').value = b.updatedAt;
+  renderTasks(b.tasks || []);
+  $('f-promoName').value = b.promoName;
+  $('f-promoStart').value = b.promoStart;
+  $('f-promoEnd').value = b.promoEnd;
+  $('f-promoGoal').value = b.promoGoal;
+  $('f-keyMessage').value = b.keyMessage;
+  renderProducts(b.products);
+  $('f-benefits').value = b.benefits;
+  $('f-currentStock').value = b.currentStock;
+  $('f-allocatedStock').value = b.allocatedStock;
+  $('f-soldOutThreshold').value = b.soldOutThreshold;
+  $('f-adStopThreshold').value = b.adStopThreshold;
+  $('f-targetRevenue').value = b.targetRevenue;
+  $('f-dailyTargetRevenue').value = b.dailyTargetRevenue;
+  $('f-totalAdBudget').value = b.totalAdBudget;
+  $('f-dailyAdBudget').value = b.dailyAdBudget;
+  $('f-targetROAS').value = b.targetROAS;
+  $('f-targetCPA').value = b.targetCPA;
+  $('f-landingUrl').value = b.landingUrl;
+  $('f-utmRequired').checked = !!b.utmRequired;
+  $('f-couponConfirmed').checked = !!b.couponConfirmed;
+  $('f-testPurchaseDone').checked = !!b.testPurchaseDone;
+  $('f-ch-naverSA').checked = !!b.channels?.naverSA;
+  $('f-ch-meta').checked = !!b.channels?.meta;
+  $('f-ch-naverBrand').checked = !!b.channels?.naverBrand;
+  $('f-ch-kakaoPush').checked = !!b.channels?.kakaoPush;
+  $('f-ch-naverGFA').checked = !!b.channels?.naverGFA;
+  $('f-naverSAKeywords').value = b.naverSAKeywords;
+  $('f-metaMainProduct').value = b.metaMainProduct;
+  $('f-metaTarget').value = b.metaTarget;
+  $('f-naverBrandCopy').value = b.naverBrandCopy;
+  $('f-kakaoPushAudience').value = b.kakaoPushAudience;
+  $('f-kakaoPushDate').value = b.kakaoPushDate;
+  $('f-hasProductShot').checked = !!b.hasProductShot;
+  $('f-hasModelShot').checked = !!b.hasModelShot;
+  $('f-hasVideo').checked = !!b.hasVideo;
+  $('f-hasReview').checked = !!b.hasReview;
+  $('f-forbiddenContent').value = b.forbiddenContent;
+  $('f-assetUrl').value = b.assetUrl;
+  $('f-mdManager').value = b.mdManager;
+  $('f-marketingManager').value = b.marketingManager;
+  $('f-agencyManager').value = b.agencyManager;
+  $('f-finalApprover').value = b.finalApprover;
+  $('f-notes').value = b.notes;
+}
+function productRowHtml(p) {
+  p = p || { name:'', code:'', color:'', listPrice:'', salePrice:'', discountRate:'' };
+  return `
+    <div class="product-row">
+      <input data-k="name" type="text" value="${escapeHtml(p.name)}" placeholder="MOVIE DREAMER" />
+      <input data-k="code" type="text" value="${escapeHtml(p.code)}" placeholder="8809875342312" />
+      <input data-k="color" type="text" value="${escapeHtml(p.color)}" placeholder="블랙 / 그레이" />
+      <input data-k="listPrice" type="number" min="0" value="${escapeHtml(p.listPrice)}" placeholder="정가" />
+      <input data-k="discountRate" type="number" min="0" max="100" list="discount-presets" value="${escapeHtml(p.discountRate)}" placeholder="할인율 %" title="5/10/15/20/30/35/40/45/50% 중에서 선택하거나 직접 입력" />
+      <input data-k="salePrice" type="number" min="0" value="${escapeHtml(p.salePrice)}" placeholder="판매가 (자동)" title="정가와 할인율 입력 시 자동 계산됩니다. 직접 수정도 가능합니다." />
+      <button class="del" data-act="del-product" title="이 상품 행 삭제">✕</button>
+    </div>`;
+}
+function renderProducts(products) {
+  const wrap = $('product-rows');
+  if (!products || !products.length) products = [{ name:'', code:'', color:'', listPrice:'', salePrice:'', discountRate:'' }];
+  wrap.innerHTML = products.map(productRowHtml).join('');
+}
+// ---------- 체크리스트 렌더 ----------
+function taskRowHtml(t) {
+  const doneCls = t.done ? ' done' : '';
+  const doneAt = t.done && t.doneAt
+    ? `<div class="task-doneAt">✅ ${escapeHtml(t.doneAt)}${t.assignee ? ' · ' + escapeHtml(t.assignee) : ''}</div>`
+    : '';
+  return `
+    <div class="task-row${doneCls}" data-id="${t.id}">
+      <input type="checkbox" data-k="done" ${t.done ? 'checked' : ''} title="완료 체크" />
+      <input type="text" class="task-title" data-k="title" value="${escapeHtml(t.title)}" placeholder="작업 내용" />
+      <input type="text" class="task-assignee" data-k="assignee" value="${escapeHtml(t.assignee)}" placeholder="담당자" />
+      <input type="date" class="task-due" data-k="dueDate" value="${escapeHtml(t.dueDate)}" />
+      <button class="del" data-act="del-task" title="작업 삭제">✕</button>
+      ${doneAt}
+    </div>`;
+}
+function groupTasks(tasks) {
+  const groups = new Map();
+  TEAM_ORDER.forEach(team => groups.set(team, []));
+  (tasks || []).forEach(t => {
+    const team = TEAM_ORDER.includes(t.team) ? t.team : '기타';
+    if (!groups.has(team)) groups.set(team, []);
+    groups.get(team).push(t);
+  });
+  return groups;
+}
+function renderTasks(tasks) {
+  const wrap = $('task-groups');
+  if (!tasks || !tasks.length) {
+    wrap.innerHTML = `
+      <div class="task-empty">
+        아직 등록된 작업이 없습니다.<br/>
+        먼저 6번 「채널별 집행 여부」를 체크한 뒤 <strong>📋 기본 작업 자동 생성</strong>을 누르거나, <strong>＋ 작업 추가</strong>로 직접 추가하세요.
+      </div>`;
+    updateProgress(tasks);
+    return;
+  }
+  const groups = groupTasks(tasks);
+  const expandedSet = state.expandedTeams || new Set();
+  let html = '<div class="team-summary-grid">';
+  groups.forEach((items, team) => {
+    if (!items.length) return;
+    const done = items.filter(t => t.done).length;
+    const total = items.length;
+    const pct = total ? Math.round(done/total*100) : 0;
+    const isComplete = done === total;
+    const assignees = [...new Set(items.map(t => t.assignee).filter(Boolean))];
+    const nextTask = items.find(t => !t.done);
+    const isExpanded = expandedSet.has(team);
+    html += `
+      <div class="team-summary-card${isExpanded ? ' expanded' : ''}" data-team="${escapeHtml(team)}">
+        <div class="ts-head">
+          <div class="ts-row">
+            <span class="badge team-${escapeHtml(team)}">${escapeHtml(team)}</span>
+            <span class="ts-count${isComplete ? ' done' : ''}">${done}/${total}${isComplete ? ' ✓' : ''}</span>
+          </div>
+          <div class="ts-bar"><div class="ts-fill" style="width:${pct}%"></div></div>
+          <div class="ts-meta">
+            ${assignees.length ? `<span class="label">담당:</span> ${assignees.map(escapeHtml).join(', ')}<br/>` : ''}
+            ${isComplete
+              ? `<span style="color:var(--shared);">✓ 모든 작업 완료</span>`
+              : `<span class="label">다음:</span> ${escapeHtml(nextTask?.title || '(제목 없는 작업)')}`}
+          </div>
+          <div class="ts-toggle"></div>
+        </div>
+        <div class="ts-tasks">
+          ${items.map(taskRowHtml).join('')}
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+  updateProgress(tasks);
+}
+function readTasks() {
+  const rows = document.querySelectorAll('#task-groups .task-row');
+  const out = [];
+  rows.forEach(row => {
+    const id = row.dataset.id;
+    const orig = (state.editing?.tasks || []).find(x => x.id === id) || {};
+    const team = row.closest('[data-team]')?.dataset.team || '기타';
+    const done = row.querySelector('[data-k="done"]').checked;
+    const title = row.querySelector('[data-k="title"]').value.trim();
+    const assignee = row.querySelector('[data-k="assignee"]').value.trim();
+    const dueDate = row.querySelector('[data-k="dueDate"]').value;
+    let doneAt = orig.doneAt || '';
+    if (done && !doneAt) doneAt = nowStamp();
+    if (!done) doneAt = '';
+    if (!title && !assignee && !dueDate && !done) return;
+    out.push({
+      id: id || uidTask(),
+      team,
+      title,
+      assignee,
+      dueDate,
+      note: orig.note || '',
+      done,
+      doneAt
+    });
+  });
+  return out;
+}
+function updateProgress(tasks) {
+  tasks = tasks || [];
+  const total = tasks.length;
+  const done = tasks.filter(t => t.done).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  $('progress-fill').style.width = pct + '%';
+  $('progress-text').textContent = `${done} / ${total} 완료 (${pct}%)`;
+}
+
+// ---------- Excel/CSV → 상품 행 ----------
+const PRODUCT_COL_PATTERNS = {
+  name:         ['상품명', '제품명', '품명', 'product name', 'name'],
+  code:         ['88코드', '상품코드', '바코드', '품번', '코드', 'sku'],
+  color:        ['컬러', '색상', '옵션', 'color', 'option'],
+  listPrice:    ['정가', '원가', '소비자가', 'list price', 'msrp'],
+  salePrice:    ['판매가', '할인가', '특가', 'sale price'],
+  discountRate: ['할인율', '할인 (%)', 'discount']
+};
+function cleanNumberStr(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number') return String(Math.round(v));
+  const s = String(v).replace(/[,\s원%₩]/g, '');
+  const n = Number(s);
+  return isNaN(n) ? '' : String(n);
+}
+function detectHeaderRow(rows) {
+  const limit = Math.min(rows.length, 12);
+  for (let i = 0; i < limit; i++) {
+    const cells = (rows[i] || []).map(c => String(c == null ? '' : c).toLowerCase().trim());
+    let hits = 0;
+    for (const patterns of Object.values(PRODUCT_COL_PATTERNS)) {
+      if (cells.some(c => patterns.some(p => c.includes(p)))) hits++;
+    }
+    if (hits >= 2) return i;
+  }
+  return -1;
+}
+function buildColumnMap(headerRow) {
+  const cells = (headerRow || []).map(c => String(c == null ? '' : c).toLowerCase().trim());
+  const map = {};
+  for (const [field, patterns] of Object.entries(PRODUCT_COL_PATTERNS)) {
+    for (let i = 0; i < cells.length; i++) {
+      if (patterns.some(p => cells[i].includes(p))) { map[field] = i; break; }
+    }
+  }
+  return map;
+}
+function parseProductsFromSheet(rows) {
+  const headerIdx = detectHeaderRow(rows);
+  if (headerIdx < 0) return null;
+  const map = buildColumnMap(rows[headerIdx]);
+  if (Object.keys(map).length < 2) return null;
+  const products = [];
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const get = (k) => map[k] != null ? row[map[k]] : '';
+    const p = {
+      name:         String(get('name')  || '').trim(),
+      code:         String(get('code')  || '').trim(),
+      color:        String(get('color') || '').trim(),
+      listPrice:    cleanNumberStr(get('listPrice')),
+      salePrice:    cleanNumberStr(get('salePrice')),
+      discountRate: cleanNumberStr(get('discountRate'))
+    };
+    if (p.name || p.code) products.push(p);
+  }
+  return products;
+}
+async function importProductsFromFile(file) {
+  if (typeof XLSX === 'undefined') {
+    alert('엑셀 파서가 아직 로드되지 않았습니다. 잠시 후 다시 시도해 주세요.\n(인터넷 연결이 필요할 수 있습니다)');
+    return;
+  }
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  if (!wb.SheetNames.length) { alert('시트가 비어 있습니다.'); return; }
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+  const products = parseProductsFromSheet(rows);
+  if (!products) {
+    alert('상품 헤더를 찾지 못했습니다.\n첫 시트에 「상품명」「88코드/상품코드」등의 헤더 행이 있어야 합니다.');
+    return;
+  }
+  if (!products.length) { alert('가져올 상품이 없습니다.'); return; }
+  const replace = confirm(
+    `${products.length}개 상품을 인식했습니다.\n\n` +
+    `[확인] = 기존 상품 행을 모두 교체\n[취소] = 기존 행 끝에 추가`
+  );
+  const wrap = $('product-rows');
+  if (replace) {
+    wrap.innerHTML = products.map(productRowHtml).join('');
+  } else {
+    const existing = readProducts();
+    const onlyEmpty = existing.length === 1 && Object.values(existing[0]).every(v => !v);
+    if (onlyEmpty) wrap.innerHTML = '';
+    products.forEach(p => wrap.insertAdjacentHTML('beforeend', productRowHtml(p)));
+  }
+}
+
+function readProducts() {
+  const rows = document.querySelectorAll('#product-rows .product-row');
+  const out = [];
+  rows.forEach(row => {
+    const obj = {};
+    row.querySelectorAll('input').forEach(inp => { obj[inp.dataset.k] = inp.value; });
+    if (obj.name || obj.code || obj.color || obj.listPrice || obj.salePrice) out.push(obj);
+  });
+  return out.length ? out : [{ name:'', code:'', color:'', listPrice:'', salePrice:'', discountRate:'' }];
+}
+function readForm() {
+  const b = state.editing || emptyBrief();
+  b.status = $('f-status').value;
+  b.promoName = $('f-promoName').value.trim();
+  b.promoStart = $('f-promoStart').value;
+  b.promoEnd = $('f-promoEnd').value;
+  b.promoGoal = $('f-promoGoal').value;
+  b.keyMessage = $('f-keyMessage').value.trim();
+  b.products = readProducts();
+  b.benefits = $('f-benefits').value.trim();
+  b.currentStock = $('f-currentStock').value;
+  b.allocatedStock = $('f-allocatedStock').value;
+  b.soldOutThreshold = $('f-soldOutThreshold').value;
+  b.adStopThreshold = $('f-adStopThreshold').value;
+  b.targetRevenue = $('f-targetRevenue').value;
+  b.dailyTargetRevenue = $('f-dailyTargetRevenue').value;
+  b.totalAdBudget = $('f-totalAdBudget').value;
+  b.dailyAdBudget = $('f-dailyAdBudget').value;
+  b.targetROAS = $('f-targetROAS').value;
+  b.targetCPA = $('f-targetCPA').value;
+  b.landingUrl = $('f-landingUrl').value.trim();
+  b.utmRequired = $('f-utmRequired').checked;
+  b.couponConfirmed = $('f-couponConfirmed').checked;
+  b.testPurchaseDone = $('f-testPurchaseDone').checked;
+  b.channels = {
+    naverSA:    $('f-ch-naverSA').checked,
+    meta:       $('f-ch-meta').checked,
+    naverBrand: $('f-ch-naverBrand').checked,
+    kakaoPush:  $('f-ch-kakaoPush').checked,
+    naverGFA:   $('f-ch-naverGFA').checked
+  };
+  b.naverSAKeywords = $('f-naverSAKeywords').value.trim();
+  b.metaMainProduct = $('f-metaMainProduct').value.trim();
+  b.metaTarget = $('f-metaTarget').value.trim();
+  b.naverBrandCopy = $('f-naverBrandCopy').value.trim();
+  b.kakaoPushAudience = $('f-kakaoPushAudience').value.trim();
+  b.kakaoPushDate = $('f-kakaoPushDate').value;
+  b.hasProductShot = $('f-hasProductShot').checked;
+  b.hasModelShot = $('f-hasModelShot').checked;
+  b.hasVideo = $('f-hasVideo').checked;
+  b.hasReview = $('f-hasReview').checked;
+  b.forbiddenContent = $('f-forbiddenContent').value.trim();
+  b.assetUrl = $('f-assetUrl').value.trim();
+  b.mdManager = $('f-mdManager').value.trim();
+  b.marketingManager = $('f-marketingManager').value.trim();
+  b.agencyManager = $('f-agencyManager').value.trim();
+  b.finalApprover = $('f-finalApprover').value.trim();
+  b.notes = $('f-notes').value.trim();
+  b.tasks = readTasks();
+  b.updatedAt = nowStamp();
+  return b;
+}
+function saveEditing() {
+  const b = readForm();
+  const idx = state.list.findIndex(x => x.id === b.id);
+  if (idx >= 0) state.list[idx] = b;
+  else state.list.push(b);
+  saveAll(state.list);
+  renderList();
+  closeModal();
+}
+
+// ---------- Handover text ----------
+function buildHandoverText(b) {
+  const ck = (v) => v ? '✅' : '⬜';
+  const yn = (v) => v ? 'Y' : 'N';
+  const num = (v) => fmtNum(v) || '—';
+  const productLines = (b.products || []).map((p, i) =>
+    `   #${i+1}  ${p.name || '—'} (${p.code || '—'}) / ${p.color || '—'} / 정가 ${num(p.listPrice)}원 → 판매 ${num(p.salePrice)}원 (${p.discountRate || '—'}%)`
+  ).join('\n');
+
+  return `■ 프로모션 광고 요청 브리프
+- 상태: ${b.status}
+- 최종수정: ${b.updatedAt}
+
+[1] 행사 기본 정보
+- 프로모션명: ${b.promoName || '—'}
+- 행사 기간: ${b.promoStart || '—'} ~ ${b.promoEnd || '—'}
+- 행사 목적: ${b.promoGoal || '—'}
+- 핵심 메시지: ${b.keyMessage || '—'}
+
+[2] 상품 정보
+${productLines || '   —'}
+- 혜택: ${b.benefits || '—'}
+
+[3] 재고 정보
+- 현재 재고: ${num(b.currentStock)}개
+- 행사 배정 가능: ${num(b.allocatedStock)}개
+- 품절 예상 기준: ${num(b.soldOutThreshold)}개
+- 광고 중단 기준: ${num(b.adStopThreshold)}개 이하
+
+[4] 광고 운영 정보
+- 목표 매출: ${num(b.targetRevenue)}원 (일 ${num(b.dailyTargetRevenue)}원)
+- 광고 예산: 총 ${num(b.totalAdBudget)}원 (일 ${num(b.dailyAdBudget)}원)
+- 목표 ROAS: ${b.targetROAS || '—'}%  /  목표 CPA: ${num(b.targetCPA)}원
+
+[5] 랜딩 정보
+- URL: ${b.landingUrl || '—'}
+- UTM 필요: ${ck(b.utmRequired)}  /  쿠폰 적용 확인: ${ck(b.couponConfirmed)}  /  테스트 구매: ${ck(b.testPurchaseDone)}
+
+[6] 채널별 집행 여부
+- 네이버 검색광고: ${yn(b.channels?.naverSA)}
+- 메타 광고: ${yn(b.channels?.meta)}
+- 네이버 브랜드광고: ${yn(b.channels?.naverBrand)}
+- 카카오 푸시: ${yn(b.channels?.kakaoPush)}
+- 네이버 GFA: ${yn(b.channels?.naverGFA)}
+
+[7] 채널별 추가 전달사항
+- 네이버 SA 대표 키워드: ${b.naverSAKeywords || '—'}
+- 메타 메인 상품: ${b.metaMainProduct || '—'}
+- 메타 타겟: ${b.metaTarget || '—'}
+- 네이버 브랜드 카피: ${b.naverBrandCopy || '—'}
+- 카카오 푸시 대상: ${b.kakaoPushAudience || '—'}  /  발송일: ${b.kakaoPushDate || '—'}
+
+[8] 소재 정보
+- 상품컷 ${ck(b.hasProductShot)}  /  착용컷 ${ck(b.hasModelShot)}  /  영상 ${ck(b.hasVideo)}  /  리뷰 ${ck(b.hasReview)}
+- 사용 금지: ${b.forbiddenContent || '—'}
+- 소재 링크: ${b.assetUrl || '—'}
+
+[9] 담당자
+- MD: ${b.mdManager || '—'}  /  마케팅: ${b.marketingManager || '—'}  /  대행사: ${b.agencyManager || '—'}  /  최종 승인: ${b.finalApprover || '—'}
+
+[메모]
+${b.notes || '—'}
+`;
+}
+
+// ---------- Events ----------
+function bind() {
+  $('btn-new').addEventListener('click', () => openModal(emptyBrief()));
+  $('btn-close').addEventListener('click', closeModal);
+  $('btn-cancel').addEventListener('click', closeModal);
+  $('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') closeModal(); });
+
+  $('btn-save').addEventListener('click', saveEditing);
+
+  $('btn-delete').addEventListener('click', () => {
+    if (!state.editing) return;
+    if (!confirm('이 브리프를 삭제할까요? 되돌릴 수 없습니다.')) return;
+    state.list = state.list.filter(x => x.id !== state.editing.id);
+    saveAll(state.list);
+    renderList();
+    closeModal();
+  });
+
+  $('btn-duplicate').addEventListener('click', () => {
+    const b = readForm();
+    const dup = JSON.parse(JSON.stringify(b));
+    dup.id = uid();
+    dup.promoName = (b.promoName || '브리프') + ' (복제)';
+    dup.status = '대기';
+    dup.createdAt = nowStamp();
+    dup.updatedAt = nowStamp();
+    state.list.push(dup);
+    saveAll(state.list);
+    renderList();
+    openModal(dup);
+  });
+
+  $('btn-add-product').addEventListener('click', () => {
+    const wrap = $('product-rows');
+    wrap.insertAdjacentHTML('beforeend', productRowHtml());
+    const rows = wrap.querySelectorAll('.product-row');
+    const lastRow = rows[rows.length - 1];
+    const firstInput = lastRow && lastRow.querySelector('input');
+    if (firstInput) firstInput.focus();
+  });
+  // ----- 체크리스트 -----
+  $('btn-gen-tasks').addEventListener('click', () => {
+    if (!state.editing) return;
+    // 채널을 먼저 폼에서 읽어와 임시 brief에 반영
+    const tempBrief = readForm();
+    const newTasks = generateDefaultTasks(tempBrief);
+    if (!newTasks.length) {
+      alert('먼저 1번 「행사 기본 정보」와 6번 「채널별 집행 여부」를 채우세요.\n채널이 하나도 선택되어 있지 않아도 공통 기본 작업은 생성됩니다.');
+      return;
+    }
+    const existing = readTasks();
+    if (existing.length) {
+      const opt = confirm(
+        `현재 ${existing.length}개 작업이 있습니다.\n\n` +
+        `[확인] = 기존 작업을 모두 비우고 새 기본 작업 ${newTasks.length}개로 교체\n` +
+        `[취소] = 기존 작업은 유지하고 중복되지 않는 작업만 추가`
+      );
+      if (opt) {
+        state.editing.tasks = newTasks;
+      } else {
+        const existingTitles = new Set(existing.map(t => `${t.team}::${t.title}`));
+        const merged = existing.concat(newTasks.filter(t => !existingTitles.has(`${t.team}::${t.title}`)));
+        state.editing.tasks = merged;
+      }
+    } else {
+      state.editing.tasks = newTasks;
+    }
+    renderTasks(state.editing.tasks);
+  });
+
+  $('btn-add-task').addEventListener('click', () => {
+    const newTask = {
+      id: uidTask(), team: '기타', title: '', assignee: '',
+      dueDate: '', note: '', done: false, doneAt: ''
+    };
+    const tasks = readTasks();
+    tasks.push(newTask);
+    state.editing.tasks = tasks;
+    state.expandedTeams.add('기타');  // 추가한 행이 보이도록 자동 펼침
+    renderTasks(tasks);
+    setTimeout(() => {
+      const card = document.querySelector('#task-groups .team-summary-card[data-team="기타"]');
+      const rows = card ? card.querySelectorAll('.task-row') : [];
+      const last = rows[rows.length - 1];
+      const input = last && last.querySelector('input.task-title');
+      if (input) input.focus();
+    }, 0);
+  });
+
+  $('task-groups').addEventListener('change', (e) => {
+    const inp = e.target;
+    if (inp.type !== 'checkbox') return;
+    const row = inp.closest('.task-row');
+    if (!row) return;
+    if (inp.checked) {
+      row.classList.add('done');
+      // doneAt 표시 즉시 업데이트
+      const existing = row.querySelector('.task-doneAt');
+      const stamp = nowStamp();
+      const assignee = row.querySelector('[data-k="assignee"]').value.trim();
+      const txt = `✅ ${stamp}${assignee ? ' · ' + assignee : ''}`;
+      if (existing) existing.textContent = txt;
+      else row.insertAdjacentHTML('beforeend', `<div class="task-doneAt">${escapeHtml(txt)}</div>`);
+    } else {
+      row.classList.remove('done');
+      const existing = row.querySelector('.task-doneAt');
+      if (existing) existing.remove();
+    }
+    // 그룹 진행도 + 전체 진행률 업데이트
+    const tasks = readTasks();
+    state.editing.tasks = tasks;
+    refreshGroupProgress();
+    updateProgress(tasks);
+  });
+
+  $('task-groups').addEventListener('click', (e) => {
+    // 삭제 버튼
+    const btn = e.target.closest('button[data-act="del-task"]');
+    if (btn) {
+      const row = btn.closest('.task-row');
+      if (!row) return;
+      if (!confirm('이 작업을 삭제할까요?')) return;
+      row.remove();
+      const tasks = readTasks();
+      state.editing.tasks = tasks;
+      refreshGroupProgress();
+      updateProgress(tasks);
+      document.querySelectorAll('#task-groups .team-summary-card').forEach(card => {
+        if (!card.querySelector('.task-row')) {
+          state.expandedTeams.delete(card.dataset.team);
+          card.remove();
+        }
+      });
+      if (!document.querySelectorAll('#task-groups .task-row').length) {
+        renderTasks([]);
+      }
+      return;
+    }
+    // 카드 헤더 클릭 → 펼침/접힘
+    const head = e.target.closest('.ts-head');
+    if (head) {
+      const card = head.closest('.team-summary-card');
+      const team = card.dataset.team;
+      if (card.classList.contains('expanded')) {
+        card.classList.remove('expanded');
+        state.expandedTeams.delete(team);
+      } else {
+        card.classList.add('expanded');
+        state.expandedTeams.add(team);
+      }
+    }
+  });
+
+  function refreshGroupProgress() {
+    document.querySelectorAll('#task-groups .team-summary-card').forEach(card => {
+      const rows = card.querySelectorAll('.task-row');
+      const done = card.querySelectorAll('.task-row.done').length;
+      const total = rows.length;
+      const pct = total ? Math.round(done/total*100) : 0;
+      const countEl = card.querySelector('.ts-count');
+      const fillEl = card.querySelector('.ts-fill');
+      if (countEl) {
+        countEl.textContent = `${done}/${total}${done === total && total > 0 ? ' ✓' : ''}`;
+        countEl.classList.toggle('done', total > 0 && done === total);
+      }
+      if (fillEl) fillEl.style.width = pct + '%';
+    });
+  }
+
+  $('btn-import-products').addEventListener('click', () => $('file-import-products').click());
+  $('file-import-products').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try { await importProductsFromFile(file); }
+    catch (err) { alert('파일 파싱 실패: ' + err.message); }
+    e.target.value = '';
+  });
+
+  $('product-rows').addEventListener('input', (e) => {
+    const inp = e.target;
+    if (!inp || inp.tagName !== 'INPUT') return;
+    const k = inp.dataset.k;
+    if (k !== 'listPrice' && k !== 'discountRate') return;
+    const row = inp.closest('.product-row');
+    if (!row) return;
+    const listEl = row.querySelector('[data-k="listPrice"]');
+    const rateEl = row.querySelector('[data-k="discountRate"]');
+    const saleEl = row.querySelector('[data-k="salePrice"]');
+    const list = Number(listEl.value);
+    const rate = Number(rateEl.value);
+    if (!listEl.value || isNaN(list) || list <= 0) return;
+    if (rateEl.value === '' || isNaN(rate) || rate < 0 || rate > 100) return;
+    saleEl.value = Math.round(list * (100 - rate) / 100);
+  });
+
+  $('product-rows').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act="del-product"]');
+    if (!btn) return;
+    const row = btn.closest('.product-row');
+    const wrap = $('product-rows');
+    if (wrap.querySelectorAll('.product-row').length <= 1) {
+      row.querySelectorAll('input').forEach(inp => { inp.value = ''; });
+    } else {
+      row.remove();
+    }
+  });
+
+  $('list').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    const card = e.target.closest('.card');
+    if (btn) {
+      const id = btn.dataset.id;
+      const b = state.list.find(x => x.id === id);
+      if (!b) return;
+      if (btn.dataset.act === 'edit') openModal(b);
+      if (btn.dataset.act === 'copy') {
+        const txt = buildHandoverText(b);
+        navigator.clipboard.writeText(txt).then(
+          () => btn.textContent = '✅',
+          () => alert('복사 실패. 브라우저 권한을 확인하세요.')
+        );
+        setTimeout(() => btn.textContent = '📋', 1200);
+      }
+      return;
+    }
+    if (card) {
+      const b = state.list.find(x => x.id === card.dataset.id);
+      if (b) openModal(b);
+    }
+  });
+
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.filter = chip.dataset.filter;
+      renderList();
+    });
+  });
+  document.querySelectorAll('.seg-tile').forEach(tile => {
+    tile.addEventListener('click', () => {
+      document.querySelectorAll('.seg-tile').forEach(t => t.classList.remove('active'));
+      tile.classList.add('active');
+      state.timeSegment = tile.dataset.seg;
+      renderList();
+    });
+  });
+  $('q').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
+
+  $('btn-build-text').addEventListener('click', () => {
+    $('copy-text').value = buildHandoverText(readForm());
+  });
+  $('btn-copy-text').addEventListener('click', () => {
+    if (!$('copy-text').value) $('copy-text').value = buildHandoverText(readForm());
+    $('copy-text').select();
+    document.execCommand('copy');
+    $('btn-copy-text').textContent = '✅ 복사됨';
+    setTimeout(() => $('btn-copy-text').textContent = '📋 복사', 1200);
+  });
+
+  $('btn-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state.list, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+    a.href = url;
+    a.download = `promotion-briefs_${stamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $('btn-import').addEventListener('click', () => $('file-import').click());
+  $('file-import').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!Array.isArray(data)) throw new Error('JSON 배열이 아닙니다.');
+        const action = confirm('가져오기 방식을 선택:\n\n[확인] = 현재 목록에 병합 (같은 id 덮어쓰기)\n[취소] = 현재 목록을 모두 대체') ? 'merge' : 'replace';
+        if (action === 'replace') state.list = data;
+        else {
+          const map = new Map(state.list.map(x => [x.id, x]));
+          data.forEach(x => map.set(x.id, x));
+          state.list = Array.from(map.values());
+        }
+        saveAll(state.list);
+        renderList();
+        alert(`가져오기 완료: ${data.length}건`);
+      } catch (err) {
+        alert('JSON 파싱 실패: ' + err.message);
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+}
+
+// ---------- Init ----------
+bind();
+renderList();
+</script>
+</body>
+</html>
